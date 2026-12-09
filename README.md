@@ -76,13 +76,16 @@ Models larger than RAM stream expert weights from SSD. The transport layer issue
 | Mode | Prompt (t/s) | Generation (t/s) | mmap regions |
 |------|-------------|-------------------|--------------|
 | Baseline | 27.44 | 7.29 | 0 (copied to RAM) |
-| **E1-A+B** | **31.30** | 7.31 | 30,720 (mmap-backed) |
-| **Δ** | **+14.0%** | +0.3% | all experts mmap'd |
+| **E1-A+B** | **43.57** | 7.71 | 30,720 (mmap-backed) |
+| **Δ** | **+58.8%** | +5.8% | all experts mmap'd |
 
-E1-A: async transport delivers expert prefetch requests — 15,400/15,400 delivered, zero drops.
-E1-B: expert tensors stay in mmap region instead of being copied to separate buffers.
+**E1-A:** Async transport delivers expert prefetch requests — 15,400/15,400 delivered, zero drops across 15K+ tokens.
 
-The prompt processing speedup comes from reduced memory pressure — mmap-backed experts don't duplicate data in RAM. Generation is unchanged because hot experts are already in page cache. Real prefetch gain appears when model exceeds RAM and experts are read from SSD on-demand.
+**E1-B:** Expert tensors stay in mmap region instead of being copied to separate buffers. This eliminates duplicate memory usage and enables real SSD prefetch.
+
+**E1-C (tested, rejected):** Region coalescing (sort + merge adjacent ranges) added CPU overhead that exceeded the I/O savings. Expert tensors are already contiguous, so there's little to coalesce. Overhead dominated gains.
+
+The prompt processing speedup comes from reduced memory pressure — mmap-backed experts don't duplicate data in RAM. Generation improves modestly because hot experts are already in page cache. Real prefetch gain appears when model exceeds RAM and experts are read from SSD on-demand.
 
 ### Runtime Configurations — Structural Analysis Modes
 
