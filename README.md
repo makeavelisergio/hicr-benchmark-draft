@@ -69,6 +69,21 @@ Same KAT-Coder 35B model (11.9 GB), same hardware, same threads:
 
 **+15% generation throughput** with verified lossless repack (maxdiff=0). Baseline does not recognize the R4 format and falls back to a generic path. Gain is workload-dependent — generation-bound workloads benefit most.
 
+### Async Expert Delivery (E1-A/B)
+
+Models larger than RAM stream expert weights from SSD. The transport layer issues prefetch requests asynchronously, with zero-drop delivery guarantees:
+
+| Mode | Prompt (t/s) | Generation (t/s) | mmap regions |
+|------|-------------|-------------------|--------------|
+| Baseline | 27.44 | 7.29 | 0 (copied to RAM) |
+| **E1-A+B** | **31.30** | 7.31 | 30,720 (mmap-backed) |
+| **Δ** | **+14.0%** | +0.3% | all experts mmap'd |
+
+E1-A: async transport delivers expert prefetch requests — 15,400/15,400 delivered, zero drops.
+E1-B: expert tensors stay in mmap region instead of being copied to separate buffers.
+
+The prompt processing speedup comes from reduced memory pressure — mmap-backed experts don't duplicate data in RAM. Generation is unchanged because hot experts are already in page cache. Real prefetch gain appears when model exceeds RAM and experts are read from SSD on-demand.
+
 ### Runtime Configurations — Structural Analysis Modes
 
 Same Inkling model with optional diagnostic/analysis layers active:
