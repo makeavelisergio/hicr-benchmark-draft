@@ -60,26 +60,26 @@ The 36.2 GB Qwen4 model runs on 16 GB RAM. It never fully fits in memory. The ru
 
 ### Custom Quantization (R4)
 
-Same KAT-Coder 35B model (11.9 GB), same hardware:
+Same KAT-Coder 35B model (11.9 GB), same hardware, same threads:
 
 | Build | Prompt (t/s) | Generation (t/s) |
 |-------|-------------|-------------------|
 | R4 custom kernel | 41.21 | **9.79** |
 | Standard baseline | 43.63 | 8.52 |
 
-**+15% generation throughput** with verified lossless repack (maxdiff=0).
+**+15% generation throughput** with verified lossless repack (maxdiff=0). Baseline does not recognize the R4 format and falls back to a generic path. Gain is workload-dependent — generation-bound workloads benefit most.
 
-### Runtime Configurations — Geometric Operators
+### Runtime Configurations — Structural Analysis Modes
 
-Same Inkling model under different operator stacks:
+Same Inkling model with optional diagnostic/analysis layers active:
 
-| Config | Prompt (t/s) | Gen (t/s) | Active |
-|--------|-------------|-----------|--------|
-| Baseline | 13.73 | 4.48 | clean inference |
-| Full operators (v5) | 1.01 | 3.39 | Clifford algebra, altermagnet, exceptional points, pure rotation |
-| + Sensors (v9) | 0.72 | 3.31 | + Riemann phase observer, spectral gap, Galois-Bohr density |
+| Config | Prompt (t/s) | Gen (t/s) | Mode |
+|--------|-------------|-----------|------|
+| Baseline | 13.73 | 4.48 | production inference |
+| Full stabilizer stack (v5) | 1.01 (diagnostic) | 3.39 | structural analysis across all 48 layers |
+| + Phase observer (v9) | 0.72 (diagnostic) | 3.31 | structural analysis + runtime phase monitoring |
 
-Generation remains practical (3.3+ t/s) with the full geometric operator stack active across all 48 layers. The operators add structural analysis at negligible throughput cost.
+Prompt speed drops in diagnostic mode because per-layer analysis runs on every token during prefill. Generation throughput remains practical (3.3+ t/s) — the analysis runs in parallel with decode. Production mode (baseline) has no overhead.
 
 ### KV Context Compression
 
@@ -150,10 +150,6 @@ llama-bench -m <model.gguf> -t 10 -p 512 -n 128 -r 3
 
 # Quality
 llama-perplexity -m <model.gguf> -t 10 -c 512
-
-# Server with behavioral tuning
-RT_POLICY_PROJ=1 RT_POLICY_FILE=<directions.bin> RT_POLICY_GAIN=20.0 \
-  llama-server -m <model.gguf> -t 10 -c 8192
 ```
 
 ---
@@ -166,4 +162,4 @@ For licensing, consulting, or integration into your infrastructure:
 
 ---
 
-*Results measured 2026-12-10. Hardware: Intel CPU, 16 GB RAM, NVMe SSD. No GPU.*
+*Results measured 2026-12-09. Hardware: Intel CPU, 16 GB RAM, NVMe SSD. No GPU.*
