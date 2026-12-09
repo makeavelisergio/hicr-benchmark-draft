@@ -85,6 +85,13 @@ Models larger than RAM stream expert weights from SSD. The transport layer issue
 
 **E1-C (tested, rejected):** Region coalescing (sort + merge adjacent ranges) added CPU overhead that exceeded the I/O savings. Expert tensors are already contiguous, so there's little to coalesce. Overhead dominated gains.
 
+**E2 (tested, findings):** Added timing instrumentation to measure overlap between prefetch and compute:
+- Queue latency: avg 6ms, max 97ms (time between publish and worker pickup)
+- Delivery time: ~0μs (PrefetchVirtualMemory returns immediately - it's a hint, not synchronous I/O)
+- High-priority worker thread: caused priority inversion, 382 dropped demands, max latency 2.7s
+
+**Conclusion:** PrefetchVirtualMemory provides no measurable overlap because it's fire-and-forget. The OS may load pages asynchronously, but we have no visibility into when they're actually ready. True overlap requires explicit async I/O with completion tracking (E5 in HCIR spec) or readiness-aware compute scheduling.
+
 The prompt processing speedup comes from reduced memory pressure — mmap-backed experts don't duplicate data in RAM. Generation improves modestly because hot experts are already in page cache. Real prefetch gain appears when model exceeds RAM and experts are read from SSD on-demand.
 
 ### Runtime Configurations — Structural Analysis Modes
