@@ -158,6 +158,7 @@ llama-perplexity -m <model.gguf> -t 10 -c 512
 
 For licensing, consulting, or integration into your infrastructure:
 
+**Email:** makeavelisergio@gmail.com
 **GitHub:** [makeavelisergio](https://github.com/makeavelisergio)
 
 ---
